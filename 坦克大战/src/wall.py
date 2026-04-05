@@ -1,20 +1,41 @@
 import pygame
+import os
 
 brickImage          = r"..\image\brick.png"
 ironImage           = r"..\image\iron.png"
+
+def load_image(path):
+    """安全加载图片资源"""
+    try:
+        # 确保路径存在
+        if not os.path.exists(path):
+            print(f"警告: 图片文件不存在: {path}")
+            # 创建一个默认的红色方块作为占位符
+            surface = pygame.Surface((24, 24))
+            surface.fill((255, 0, 0))
+            return surface
+        # 加载图片
+        image = pygame.image.load(path)
+        return image
+    except Exception as e:
+        print(f"错误: 加载图片 {path} 时出错: {e}")
+        # 创建一个默认的红色方块作为占位符
+        surface = pygame.Surface((24, 24))
+        surface.fill((255, 0, 0))
+        return surface
 
 class Brick(pygame.sprite.Sprite):
     def __init__(self):
         pygame.sprite.Sprite.__init__(self)
         
-        self.image = pygame.image.load(brickImage)
+        self.image = load_image(brickImage)
         self.rect = self.image.get_rect()
         
 class Iron(pygame.sprite.Sprite):
     def __init__(self):
         pygame.sprite.Sprite.__init__(self)
         
-        self.image = pygame.image.load(ironImage)
+        self.image = load_image(ironImage)
         self.rect = self.image.get_rect()
         
 class Map():

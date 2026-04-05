@@ -1,16 +1,40 @@
 import pygame
 import random
+import os
+
+
+def load_image(path):
+    """安全加载图片资源"""
+    try:
+        # 确保路径存在
+        if not os.path.exists(path):
+            print(f"警告: 图片文件不存在: {path}")
+            # 创建一个默认的红色方块作为占位符
+            surface = pygame.Surface((24, 24))
+            surface.fill((255, 0, 0))
+            return surface
+        # 加载图片
+        image = pygame.image.load(path)
+        if image.get_alpha() is None:
+            image = image.convert_alpha()
+        return image
+    except Exception as e:
+        print(f"错误: 加载图片 {path} 时出错: {e}")
+        # 创建一个默认的红色方块作为占位符
+        surface = pygame.Surface((24, 24))
+        surface.fill((255, 0, 0))
+        return surface
 
 class Food(pygame.sprite.Sprite):
     def __init__(self):
         
-        self.food_boom    = pygame.image.load(r"..\image\food_boom.png").convert_alpha()
-        self.food_clock   = pygame.image.load(r"..\image\food_clock.png").convert_alpha()
-        self.food_gun     = pygame.image.load(r"..\image\food_gun.png").convert_alpha()
-        self.food_iron    = pygame.image.load(r"..\image\food_iron.png").convert_alpha()
-        self.food_protect = pygame.image.load(r"..\image\food_protect.png").convert_alpha()
-        self.food_star    = pygame.image.load(r"..\image\food_star.png").convert_alpha()
-        self.food_tank    = pygame.image.load(r"..\image\food_tank.png").convert_alpha()     
+        self.food_boom    = load_image(r"..\image\food_boom.png")
+        self.food_clock   = load_image(r"..\image\food_clock.png")
+        self.food_gun     = load_image(r"..\image\food_gun.png")
+        self.food_iron    = load_image(r"..\image\food_iron.png")
+        self.food_protect = load_image(r"..\image\food_protect.png")
+        self.food_star    = load_image(r"..\image\food_star.png")
+        self.food_tank    = load_image(r"..\image\food_tank.png")     
         self.kind = random.choice([1, 2, 3, 4, 5, 6, 7])
         if self.kind == 1:
             self.image = self.food_boom
