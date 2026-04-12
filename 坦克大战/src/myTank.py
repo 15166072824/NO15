@@ -3,7 +3,7 @@
 import pygame
 import bulletClass
 from utils import (
-    load_image, check_boundary, predict_collision,
+    load_image, check_boundary, predict_collision, check_current_collision, resolve_overlap,
     SCREEN_WIDTH, SCREEN_HEIGHT, TANK_SIZE, BASE_OFFSET
 )
 
@@ -138,6 +138,12 @@ class MyTank(pygame.sprite.Sprite):
             self.protection_time -= 1
             if self.protection_time <= 0:
                 self.protected = False
+    
+    def check_overlap(self, *groups):
+        return check_current_collision(self, *groups)[0]
+    
+    def resolve_overlap(self, *groups):
+        return resolve_overlap(self, *groups)
     
     def _try_move(self, dx, dy, *groups):
         collided, _ = predict_collision(self, dx, dy, *groups)

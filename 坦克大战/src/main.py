@@ -8,7 +8,10 @@ import myTank
 import enemyTank
 import food
 import bulletClass
-from utils import load_image, load_sound, SCREEN_WIDTH, SCREEN_HEIGHT, BASE_OFFSET, BRICK_SIZE
+from utils import (
+    load_image, load_sound, SCREEN_WIDTH, SCREEN_HEIGHT, 
+    BASE_OFFSET, BRICK_SIZE, check_collision, resolve_overlap
+)
 
 def main():
     pygame.init()
@@ -186,6 +189,63 @@ def main():
                     p_bullet.life = False
                     e_bullet.life = False
     
+    def resolve_all_overlaps():
+        all_tanks = []
+        if myTank_T1.alive:
+            all_tanks.append(myTank_T1)
+        if myTank_T2.alive:
+            all_tanks.append(myTank_T2)
+        for enemy in allEnemyGroup:
+            all_tanks.append(enemy)
+        
+        max_iterations = 10
+        for _ in range(max_iterations):
+            overlaps_resolved = False
+            for i in range(len(all_tanks)):
+                for j in range(i + 1, len(all_tanks)):
+                    tank1 = all_tanks[i]
+                    tank2 = all_tanks[j]
+                    
+                    if tank1.rect.colliderect(tank2.rect):
+                        overlap_x = min(tank1.rect.right - tank2.rect.left, 
+                                        tank2.rect.right - tank1.rect.left)
+                        overlap_y = min(tank1.rect.bottom - tank2.rect.top, 
+                                        tank2.rect.bottom - tank1.rect.top)
+                        
+                        if overlap_x < overlap_y:
+                            if tank1.rect.centerx < tank2.rect.centerx:
+                                separation = overlap_x // 2 + 1
+                                tank1.rect.right -= separation
+                                tank2.rect.left += separation
+                            else:
+                                separation = overlap_x // 2 + 1
+                                tank1.rect.left += separation
+                                tank2.rect.right -= separation
+                        else:
+                            if tank1.rect.centery < tank2.rect.centery:
+                                separation = overlap_y // 2 + 1
+                                tank1.rect.bottom -= separation
+                                tank2.rect.top += separation
+                            else:
+                                separation = overlap_y // 2 + 1
+                                tank1.rect.top += separation
+                                tank2.rect.bottom -= separation
+                        
+                        for tank in [tank1, tank2]:
+                            if tank.rect.left < BASE_OFFSET:
+                                tank.rect.left = BASE_OFFSET
+                            if tank.rect.right > SCREEN_WIDTH - BASE_OFFSET:
+                                tank.rect.right = SCREEN_WIDTH - BASE_OFFSET
+                            if tank.rect.top < BASE_OFFSET:
+                                tank.rect.top = BASE_OFFSET
+                            if tank.rect.bottom > SCREEN_HEIGHT - BASE_OFFSET:
+                                tank.rect.bottom = SCREEN_HEIGHT - BASE_OFFSET
+                        
+                        overlaps_resolved = True
+            
+            if not overlaps_resolved:
+                break
+    
     while True:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -266,6 +326,8 @@ def main():
                         bgMap.iron = wall.Iron()
                         bgMap.iron.rect.left, bgMap.iron.rect.top = BASE_OFFSET + x * BRICK_SIZE, BASE_OFFSET + y * BRICK_SIZE
                         bgMap.ironGroup.add(bgMap.iron)
+        
+        resolve_all_overlaps()
         
         if not homeSurvive or (not myTank_T1.alive and not myTank_T2.alive):
             game_over = True

@@ -72,25 +72,91 @@ def check_boundary(rect, offset=BASE_OFFSET):
         return False, "bottom"
     return True, None
 
-def check_collision(rect, *groups):
+def check_collision(rect, *groups, exclude=None):
     for group in groups:
         if group is None:
             continue
         for sprite in group:
+            if exclude is not None and sprite is exclude:
+                continue
             if sprite.rect.colliderect(rect):
                 return True, sprite
     return False, None
 
+def check_current_collision(sprite, *groups):
+    return check_collision(sprite.rect, *groups, exclude=sprite)
+
 def predict_collision(sprite, dx, dy, *groups):
-    original_rect = sprite.rect.copy()
-    test_rect = original_rect.move(dx, dy)
+    test_rect = sprite.rect.move(dx, dy)
     
     in_bounds, _ = check_boundary(test_rect)
     if not in_bounds:
         return True, None
     
-    collided, collision_obj = check_collision(test_rect, *groups)
+    collided, collision_obj = check_collision(test_rect, *groups, exclude=sprite)
     return collided, collision_obj
+
+def resolve_overlap(sprite, *groups):
+    collided, other = check_current_collision(sprite, *groups)
+    if not collided:
+        return False
+    
+    if other is None:
+        return False
+    
+    overlap_x = min(sprite.rect.right - other.rect.left, other.rect.right - sprite.rect.left)
+    overlap_y = min(sprite.rect.bottom - other.rect.top, other.rect.bottom - sprite.rect.top)
+    
+    if overlap_x < overlap_y:
+        if sprite.rect.centerx < other.rect.centerx:
+            sprite.rect.right = other.rect.left
+        else:
+            sprite.rect.left = other.rect.right
+    else:
+        if sprite.rect.centery < other.rect.centery:
+            sprite.rect.bottom = other.rect.top
+        else:
+            sprite.rect.top = other.rect.bottom
+    
+    in_bounds, _ = check_boundary(sprite.rect)
+    if not in_bounds:
+        if sprite.rect.left < BASE_OFFSET:
+            sprite.rect.left = BASE_OFFSET
+        if sprite.rect.right > SCREEN_WIDTH - BASE_OFFSET:
+            sprite.rect.right = SCREEN_WIDTH - BASE_OFFSET
+        if sprite.rect.top < BASE_OFFSET:
+            sprite.rect.top = BASE_OFFSET
+        if sprite.rect.bottom > SCREEN_HEIGHT - BASE_OFFSET:
+            sprite.rect.bottom = SCREEN_HEIGHT - BASE_OFFSET
+    
+    return True
+
+def find_valid_spawn_position(*groups, preferred_positions=None):
+    if preferred_positions is None:
+        preferred_positions = [
+            (BASE_OFFSET + 0 * 12 * BRICK_SIZE, BASE_OFFSET),
+            (BASE_OFFSET + 1 * 12 * BRICK_SIZE, BASE_OFFSET),
+            (BASE_OFFSET + 2 * 12 * BRICK_SIZE, BASE_OFFSET)
+        ]
+    
+    test_rect = pygame.Rect(0, 0, TANK_SIZE, TANK_SIZE)
+    
+    for pos in preferred_positions:
+        test_rect.topleft = pos
+        collided, _ = check_collision(test_rect, *groups)
+        if not collided:
+            in_bounds, _ = check_boundary(test_rect)
+            if in_bounds:
+                return pos
+    
+    for x in range(BASE_OFFSET, SCREEN_WIDTH - TANK_SIZE - BASE_OFFSET, TANK_SIZE):
+        for y in range(BASE_OFFSET, SCREEN_HEIGHT - TANK_SIZE - BASE_OFFSET, TANK_SIZE):
+            test_rect.topleft = (x, y)
+            collided, _ = check_collision(test_rect, *groups)
+            if not collided:
+                return (x, y)
+    
+    return None
 
 class ObjectPool:
     def __init__(self, create_func, initial_size=10):

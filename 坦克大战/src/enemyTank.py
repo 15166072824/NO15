@@ -4,7 +4,7 @@ import pygame
 import random
 import bulletClass
 from utils import (
-    load_image, check_boundary, predict_collision,
+    load_image, check_boundary, predict_collision, check_current_collision, resolve_overlap,
     SCREEN_WIDTH, SCREEN_HEIGHT, TANK_SIZE, BASE_OFFSET
 )
 
@@ -128,6 +128,12 @@ class EnemyTank(pygame.sprite.Sprite):
                 self.bullet.rect.top = self.rect.top + 20
             return self.bullet
     
+    def check_overlap(self, *groups):
+        return check_current_collision(self, *groups)[0]
+    
+    def resolve_overlap(self, *groups):
+        return resolve_overlap(self, *groups)
+    
     def _try_move(self, dx, dy, *groups):
         collided, _ = predict_collision(self, dx, dy, *groups)
         if collided:
@@ -141,13 +147,34 @@ class EnemyTank(pygame.sprite.Sprite):
         self.rect = test_rect
         return False
     
-    def _change_direction(self):
+    def _get_available_directions(self, *groups):
         directions = [[0, 1], [0, -1], [1, 0], [-1, 0]]
-        current = [self.dir_x, self.dir_y]
-        directions.remove(current)
-        new_dir = random.choice(directions)
-        self.dir_x, self.dir_y = new_dir[0], new_dir[1]
-        self._update_sprite_images()
+        available = []
+        
+        for dir_x, dir_y in directions:
+            dx = self.speed * dir_x
+            dy = self.speed * dir_y
+            collided, _ = predict_collision(self, dx, dy, *groups)
+            if not collided:
+                test_rect = self.rect.move(dx, dy)
+                in_bounds, _ = check_boundary(test_rect)
+                if in_bounds:
+                    available.append([dir_x, dir_y])
+        
+        return available
+    
+    def _change_direction(self, *groups):
+        available = self._get_available_directions(*groups)
+        
+        if available:
+            current = [self.dir_x, self.dir_y]
+            if current in available and len(available) > 1:
+                available.remove(current)
+            if available:
+                new_dir = random.choice(available)
+                self.dir_x, self.dir_y = new_dir[0], new_dir[1]
+                self._update_sprite_images()
+        
         self.move_timer = 0
         self.move_duration = random.randint(60, 180)
     
@@ -166,16 +193,19 @@ class EnemyTank(pygame.sprite.Sprite):
         if not self.flash:
             return
         
+        if self.check_overlap(tankGroup, brickGroup, ironGroup):
+            self.resolve_overlap(tankGroup, brickGroup, ironGroup)
+        
         self.move_timer += 1
         
         if self.move_timer >= self.move_duration:
-            self._change_direction()
+            self._change_direction(tankGroup, brickGroup, ironGroup)
         
         if not self._can_move_forward(tankGroup, brickGroup, ironGroup):
-            self._change_direction()
+            self._change_direction(tankGroup, brickGroup, ironGroup)
             attempts = 0
             while not self._can_move_forward(tankGroup, brickGroup, ironGroup) and attempts < 4:
-                self._change_direction()
+                self._change_direction(tankGroup, brickGroup, ironGroup)
                 attempts += 1
         
         blocked = self._try_move(
@@ -185,7 +215,7 @@ class EnemyTank(pygame.sprite.Sprite):
         )
         
         if blocked:
-            self._change_direction()
+            self._change_direction(tankGroup, brickGroup, ironGroup)
     
     def take_damage(self):
         self.life -= 1
